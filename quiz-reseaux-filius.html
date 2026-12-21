@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz Réseaux &amp; Routage — Filius</title>
+<style>
+:root{--bleu:#1d4ed8;--fond:#f4f6fb;--texte:#1f2937;--ok:#15803d;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fond);color:var(--texte);line-height:1.5;}
+header{background:var(--bleu);color:#fff;padding:20px 16px;}
+header h1{margin:0 0 6px;font-size:1.35rem;}
+header p{margin:2px 0;font-size:.92rem;opacity:.95;}
+main{max-width:900px;margin:0 auto;padding:16px;}
+.carte{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:16px;}
+label.champ{display:block;font-weight:600;margin-bottom:4px;font-size:.9rem;}
+input[type=text]{width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:1rem;}
+.identite{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}
+h2.section{font-size:1.05rem;color:var(--bleu);margin:22px 0 10px;border-bottom:2px solid var(--bleu);padding-bottom:4px;}
+.question{border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px;margin-bottom:12px;background:#fff;}
+.question .enonce{font-weight:600;margin-bottom:8px;}
+.question .pts{font-weight:400;color:#6b7280;font-size:.85rem;}
+.choix{display:block;margin:6px 0;font-weight:400;cursor:pointer;}
+.choix input{margin-right:8px;}
+textarea{width:100%;min-height:70px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:1rem;font-family:inherit;}
+button{font-size:1rem;padding:12px 20px;border:none;border-radius:8px;cursor:pointer;}
+.btn-principal{background:var(--bleu);color:#fff;width:100%;margin-top:8px;}
+.btn-secondaire{background:#e5e7eb;color:var(--texte);margin-top:8px;}
+#resultat{border:2px solid var(--ok);}
+#resultat h2{color:var(--ok);margin-top:0;}
+table{border-collapse:collapse;width:100%;font-size:.9rem;}
+td,th{border:1px solid #e5e7eb;padding:6px 8px;text-align:left;}
+.consigne{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px 14px;font-size:.92rem;}
+</style>
+</head>
+<body>
+<header>
+<h1>Quiz — Réseaux, adressage IP, masques et routage</h1>
+<p>Support de TP : Filius · Niveau : Terminale</p>
+<p>Répondez à toutes les questions, puis cliquez sur « Terminer et générer le PDF ». Le fichier PDF (vos réponses + votre score) sera téléchargé : remettez-le à votre enseignant.</p>
+</header>
+<main>
+<div class="carte consigne">
+<strong>Plan d'adressage du TP (rappel)</strong><br>
+Pédagogique : postes 10.10.1.0/24 · imprimantes 10.10.2.0/24 · serveurs 10.10.3.0/24<br>
+Administratif : postes 172.16.1.0/24 · imprimantes 172.16.2.0/24<br>
+Liens entre routeurs : R1–R2 = 10.255.0.0/30 (R1 : 10.255.0.1, R2 : 10.255.0.2) · R2–R3 = 10.255.0.4/30
+</div>
+<div class="carte">
+<div class="identite">
+<div><label class="champ" for="nom">Nom du binôme *</label><input type="text" id="nom"></div>
+<div><label class="champ" for="classe">Classe</label><input type="text" id="classe"></div>
+<div><label class="champ" for="date">Date</label><input type="text" id="date"></div>
+</div>
+</div>
+<form id="quiz" autocomplete="off"></form>
+<div class="carte">
+<button type="button" class="btn-principal" id="btn-fin">Terminer et générer le PDF</button>
+<button type="button" class="btn-secondaire" id="btn-reset">Effacer mes réponses</button>
+</div>
+<div class="carte" id="resultat" hidden></div>
+</main>
+<script>
+"use strict";
+
+var QUESTIONS = [
+ {id:"Q1",section:"A. Notions de base",type:"qcm",points:1,
+  statement:"Dans un réseau local, quel équipement relie les postes entre eux en transmettant les trames ?",
+  choices:["Un routeur","Un switch","Un modem","Un serveur DHCP"],answer:1,
+  correction:"Un switch. Il relie les machines d'un même réseau local. Le routeur, lui, relie des réseaux différents."},
+ {id:"Q2",section:"A. Notions de base",type:"qcm",points:1,
+  statement:"Quel est l'ordre correct des couches du modèle TCP/IP, de la plus basse à la plus haute ?",
+  choices:["Application – Transport – Internet – Accès réseau","Internet – Accès réseau – Transport – Application","Accès réseau – Internet – Transport – Application","Transport – Internet – Application – Accès réseau"],answer:2,
+  correction:"Accès réseau – Internet – Transport – Application."},
+ {id:"Q3",section:"B. Adressage IPv4",type:"qcm",points:1,
+  statement:"Laquelle de ces adresses appartient à la plage d'adressage privé 10.0.0.0/8 ?",
+  choices:["172.16.5.5","10.20.30.40","192.168.1.1","8.8.8.8"],answer:1,
+  correction:"10.20.30.40. Les plages privées sont 10.0.0.0/8, 172.16.0.0/12 et 192.168.0.0/16 ; 8.8.8.8 est une adresse publique."},
+ {id:"Q4",section:"B. Adressage IPv4",type:"qcm",points:1,
+  statement:"Pour le poste 192.168.1.45/24, quelle est l'adresse de broadcast du réseau ?",
+  choices:["192.168.1.0","192.168.1.255","192.168.1.45","192.168.0.255"],answer:1,
+  correction:"192.168.1.255 : en /24, l'adresse de broadcast est .255 du dernier octet."},
+ {id:"Q5",section:"B. Adressage IPv4",type:"number",points:1,
+  statement:"Donnez l'adresse de broadcast du réseau 10.10.2.0/24.",
+  accepted:["10.10.2.255"],
+  correction:"10.10.2.255."},
+ {id:"Q6",section:"B. Adressage IPv4",type:"number",points:1,
+  statement:"Combien d'adresses IP utilisables pour des hôtes contient un sous-réseau en /26 ?",
+  accepted:["62"],
+  correction:"2^6 = 64 adresses au total, moins l'adresse réseau et l'adresse de broadcast : 62 hôtes utilisables."},
+ {id:"Q7",section:"C. Masque de sous-réseau et calcul",type:"qcm",points:2,
+  statement:"Un poste a l'adresse 192.168.1.130 avec le masque /26 (255.255.255.192). Quelle est l'adresse de son réseau ?",
+  choices:["192.168.1.0","192.168.1.64","192.168.1.128","192.168.1.192"],answer:2,
+  correction:"192.168.1.128. Le /26 découpe le dernier octet en blocs de 64 : 0-63, 64-127, 128-191, 192-255. Le poste .130 est dans le bloc 128-191 : adresse réseau 192.168.1.128, broadcast 192.168.1.191."},
+ {id:"Q8",section:"C. Masque de sous-réseau et calcul",type:"ips",points:3,
+  statement:"Découpez le réseau 10.10.1.0/24 en 4 sous-réseaux de taille égale (masque /26). Écrivez les 4 adresses de réseau, séparées par des espaces.",
+  expectedIps:["10.10.1.0","10.10.1.64","10.10.1.128","10.10.1.192"],
+  correction:"10.10.1.0, 10.10.1.64, 10.10.1.128 et 10.10.1.192 (blocs de 64 adresses)."},
+ {id:"Q9",section:"C. Masque de sous-réseau et calcul",type:"ips",points:2,
+  statement:"La liaison point à point entre R1 et R2 utilise le réseau 10.255.0.0/30. Donnez les deux adresses IP utilisables sur ce lien.",
+  expectedIps:["10.255.0.1","10.255.0.2"],
+  correction:"10.255.0.1 et 10.255.0.2. En /30 : 4 adresses au total, dont le réseau (.0) et le broadcast (.3) ; il ne reste que 2 hôtes."},
+ {id:"Q10",section:"C. Masque de sous-réseau et calcul",type:"qcm",points:1,
+  statement:"Un poste configuré en 10.10.1.35/26 ne parvient pas à joindre sa passerelle 10.10.1.1/24. Quelle est la cause la plus probable ?",
+  choices:["Le câble Ethernet est défectueux","Avec ces masques, le poste et sa passerelle n'ont pas la même vision du réseau : la communication est impossible","La passerelle doit obligatoirement porter l'adresse .1","Le masque /26 est interdit sur un poste client"],answer:1,
+  correction:"Incohérence de masques. Le poste en /26 appartient à 10.10.1.32/26 (plage .32 à .63) alors que la passerelle .1 est dans 10.10.1.0/24 : chacun a une vision différente du réseau local. Il faut harmoniser les masques."},
+ {id:"Q11",section:"D. DHCP et services réseau",type:"qcm",points:1,
+  statement:"Quel est le rôle principal du serveur DHCP ?",
+  choices:["Traduit les noms de domaine en adresses IP","Route les paquets entre les différents réseaux","Filtre les paquets selon des règles de sécurité","Attribue automatiquement IP, masque et passerelle aux postes"],answer:3,
+  correction:"Le DHCP attribue automatiquement la configuration IP (adresse, masque, passerelle, parfois DNS) lors de la connexion du poste."},
+ {id:"Q12",section:"D. DHCP et services réseau",type:"qcm",points:1,
+  statement:"Dans quel ordre le serveur DHCP échange-t-il les messages avec un nouveau poste ?",
+  choices:["Discover – Offer – Request – Ack","Offer – Discover – Ack – Request","Request – Discover – Offer – Ack","Discover – Request – Offer – Ack"],answer:0,
+  correction:"Discover (le poste cherche un serveur) – Offer (le serveur propose une adresse) – Request (le poste la demande) – Ack (le serveur confirme le bail)."},
+ {id:"Q13",section:"E. Routage",type:"qcm",points:1,
+  statement:"À quoi sert la passerelle par défaut configurée sur un poste ?",
+  choices:["À résoudre les noms de machines","À joindre les machines du même réseau local","À atteindre les destinations situées hors de son sous-réseau","À obtenir une adresse IP auprès du serveur DHCP"],answer:2,
+  correction:"La passerelle par défaut (souvent le routeur du site) permet d'atteindre les réseaux éloignés ; pour le réseau local, le poste communique directement."},
+ {id:"Q14",section:"E. Routage",type:"route",points:3,
+  statement:"Sur R1, la liaison avec R2 utilise 10.255.0.0/30 (R1 : 10.255.0.1, R2 : 10.255.0.2). Écrivez la route statique à ajouter sur R1 pour atteindre le réseau administratif 172.16.1.0/24.",
+  required:["172.16.1.0","10.255.0.2"],
+  model:"172.16.1.0/24 via 10.255.0.2 (passerelle = R2)",
+  correction:"Route à ajouter sur R1 : réseau 172.16.1.0, masque 255.255.255.0, passerelle 10.255.0.2 (R2). Il faudra symétriquement une route de retour vers 10.10.1.0/24 sur R2/R3."},
+ {id:"Q15",section:"E. Routage",type:"qcm",points:1,
+  statement:"Dans la table de routage d'un routeur, qu'est-ce qu'une route « directement connectée » ?",
+  choices:["Une route ajoutée manuellement par l'administrateur","Un réseau attaché à l'une des interfaces du routeur","La route par défaut du routeur","Une route apprise automatiquement par DHCP"],answer:1,
+  correction:"Une route directement connectée correspond à un réseau relié à l'une des interfaces du routeur ; elle est connue sans configuration statique."},
+ {id:"Q16",section:"F. TP Filius — mise en situation",type:"open",points:2,manual:true,
+  statement:"Dans votre maquette Filius, pourquoi avoir placé les imprimantes partagées dans des sous-réseaux dédiés (10.10.2.0/24 et 172.16.2.0/24) plutôt que dans les sous-réseaux des postes ?",
+  model:"Réponse attendue : séparer les équipements partagés des postes facilite l'administration et le filtrage des accès (qui peut imprimer depuis quel service), et permet de joindre ces imprimantes depuis les deux sites en passant par le routage entre les réseaux.",
+  correction:"Corrigé indicatif : administration centralisée et sécurité (droits d'impression par service), mutualisation des imprimantes entre le réseau pédagogique et le réseau administratif via les routeurs, meilleure lisibilité du plan d'adressage. Toute réponse argumentée dans ce sens est recevable."},
+ {id:"Q17",section:"F. TP Filius — mise en situation",type:"qcm",points:1,
+  statement:"Pour que les deux sites communiquent à travers R1 – R2 – R3, que doit contenir la table de routage de R2 une fois le routage automatique désactivé ?",
+  choices:["Des routes statiques vers les réseaux éloignés situés de part et d'autre de ses liens","Uniquement ses routes directement connectées","Uniquement sa route par défaut","L'adresse IP de son serveur DHCP"],answer:0,
+  correction:"R2 ne connaît que ses liens directs ; il lui faut des routes statiques vers les réseaux éloignés (pédagogique et administratif), et inversement sur R1 et R3."},
+ {id:"Q18",section:"F. TP Filius — mise en situation",type:"number",points:1,
+  statement:"Combien d'adresses IP utilisables pour des hôtes offre un lien point à point en /30 ?",
+  accepted:["2"],
+  correction:"2 adresses utilisables : c'est exactement ce qu'il faut pour relier deux routeurs (le réseau et le broadcast occupent les 2 autres adresses)."}
+];
+
+var SECTIONS = [];
+QUESTIONS.forEach(function(q){ if(SECTIONS.indexOf(q.section)===-1) SECTIONS.push(q.section); });
+
+function normNum(s){ return String(s).trim().replace(/\s+/g,"").replace(",","."); }
+function extractIps(s){ return s.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g) || []; }
+function sameIpSet(a,b){
+  if(a.length!==b.length) return false;
+  var sa=a.slice().sort(), sb=b.slice().sort();
+  for(var i=0;i<sa.length;i++){ if(sa[i]!==sb[i]) return false; }
+  return true;
+}
+function expectedText(q){
+  if(q.type==="qcm") return q.choices[q.answer];
+  if(q.type==="number") return q.accepted[0];
+  if(q.type==="ips") return q.expectedIps.join(" ; ");
+  if(q.type==="route") return q.model;
+  return q.model;
+}
+function gradeQuestion(q,raw){
+  if(raw===null || raw===""){
+    return {status:"unanswered",given:"(sans réponse)",expected:expectedText(q),earned:0};
+  }
+  if(q.type==="qcm"){
+    var ok=Number(raw)===q.answer;
+    return {status:ok?"correct":"incorrect",given:q.choices[Number(raw)],expected:q.choices[q.answer],earned:ok?q.points:0};
+  }
+  if(q.type==="number"){
+    var okN=q.accepted.indexOf(normNum(raw))!== -1;
+    return {status:okN?"correct":"incorrect",given:raw,expected:q.accepted[0],earned:okN?q.points:0};
+  }
+  if(q.type==="ips"){
+    var okI=sameIpSet(extractIps(raw),q.expectedIps);
+    return {status:okI?"correct":"incorrect",given:raw,expected:q.expectedIps.join(" ; "),earned:okI?q.points:0};
+  }
+  if(q.type==="route"){
+    var low=raw.toLowerCase();
+    var okR=q.required.every(function(r){ return low.indexOf(r.toLowerCase())!== -1; });
+    return {status:okR?"correct":"incorrect",given:raw,expected:q.model,earned:okR?q.points:0};
+  }
+  return {status:"manual",given:raw,expected:q.model,earned:0};
+}
+function computeResults(answers){
+  var items=[],earned=0,total=0,manualPoints=0;
+  QUESTIONS.forEach(function(q){
+    var r=gradeQuestion(q,answers[q.id]);
+    items.push({q:q,result:r});
+    if(q.manual){ manualPoints+=q.points; }
+    else { total+=q.points; earned+=r.earned; }
+  });
+  return {items:items,earned:earned,total:total,manualPoints:manualPoints};
+}
+
+function wrapText(text,size,maxWidth){
+  var maxChars=Math.max(10,Math.floor(maxWidth/(size*0.52)));
+  var words=String(text).split(" ");
+  var lines=[],cur="";
+  words.forEach(function(w){
+    if(cur && (cur+" "+w).length>maxChars){ lines.push(cur); cur=w; }
+    else { cur=cur?cur+" "+w:w; }
+  });
+  if(cur) lines.push(cur);
+  return lines.length?lines:[""];
+}
+
+var WIN_ANSI={"€":128,"‚":130,"ƒ":131,"„":132,"…":133,"†":134,"‡":135,"ˆ":136,"‰":137,"Š":138,"‹":139,"Œ":140,"Ž":142,"‘":145,"’":146,"“":147,"”":148,"•":149,"–":150,"—":151,"˜":152,"™":153,"š":154,"›":155,"œ":156,"ž":158,"Ÿ":159};
+function pdfEncodeText(str){
+  var out="";
+  for(var i=0;i<str.length;i++){
+    var ch=str.charAt(i),code=str.charCodeAt(i),byte;
+    if(WIN_ANSI[ch]!==undefined) byte=WIN_ANSI[ch];
+    else if(code>=32 && code<=255) byte=code;
+    else byte=63;
+    if(ch==="\\"||ch==="("||ch===")") out+="\\"+ch;
+    else out+=String.fromCharCode(byte);
+  }
+  return out;
+}
+
+function buildPdf(lines){
+  var PAGE_W=595,PAGE_H=842,TOP=792,BOTTOM=60,LEFT=50,MAXW=PAGE_W-2*LEFT;
+  var wrapped=[];
+  lines.forEach(function(ln){
+    var size=ln.size||10.5;
+    wrapText(ln.text,size,MAXW).forEach(function(p,i){
+      wrapped.push({text:p,size:size,bold:!!ln.bold,before:i===0?(ln.before||0):3});
+    });
+  });
+  var pages=[],cur=[],y=TOP;
+  wrapped.forEach(function(ln){
+    var lead=ln.size*1.35;
+    if(y-ln.before-lead<BOTTOM && cur.length>0){ pages.push(cur); cur=[]; y=TOP; }
+    y-=ln.before+lead;
+    cur.push({text:ln.text,x:LEFT,y:y,font:ln.bold?"F2":"F1",size:ln.size});
+  });
+  if(cur.length) pages.push(cur);
+  if(!pages.length) pages.push([]);
+  var n=pages.length,objects=[],kids=[],i;
+  for(i=0;i<n;i++) kids.push((5+i*2)+" 0 R");
+  objects[1]="<< /Type /Catalog /Pages 2 0 R >>";
+  objects[2]="<< /Type /Pages /Kids ["+kids.join(" ")+"] /Count "+n+" >>";
+  objects[3]="<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+  objects[4]="<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+  pages.forEach(function(ops,idx){
+    var pageNum=5+idx*2,contNum=pageNum+1;
+    objects[pageNum]="<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+PAGE_W+" "+PAGE_H+"] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+contNum+" 0 R >>";
+    var stream=ops.map(function(op){
+      return "BT /"+op.font+" "+op.size+" Tf 1 0 0 1 "+op.x+" "+op.y.toFixed(2)+" Tm ("+pdfEncodeText(op.text)+") Tj ET";
+    }).join("\n");
+    objects[contNum]="<< /Length "+stream.length+" >>\nstream\n"+stream+"\nendstream";
+  });
+  var pdf="%PDF-1.4\n",offsets=[];
+  for(var k=1;k<objects.length;k++){
+    offsets[k]=pdf.length;
+    pdf+=k+" 0 obj\n"+objects[k]+"\nendobj\n";
+  }
+  var xrefPos=pdf.length;
+  pdf+="xref\n0 "+objects.length+"\n0000000000 65535 f \n";
+  for(var j=1;j<objects.length;j++) pdf+=("0000000000"+offsets[j]).slice(-10)+" 00000 n \n";
+  pdf+="trailer\n<< /Size "+objects.length+" /Root 1 0 R >>\nstartxref\n"+xrefPos+"\n%%EOF";
+  var bytes=new Uint8Array(pdf.length);
+  for(var m=0;m<pdf.length;m++) bytes[m]=pdf.charCodeAt(m)&0xFF;
+  return {bytes:bytes,pdf:pdf,offsets:offsets,xrefPos:xrefPos,pageCount:n};
+}
+
+function buildPdfLines(res,ident){
+  var lines=[];
+  function add(text,opts){ opts=opts||{}; lines.push({text:text,size:opts.size||10.5,bold:!!opts.bold,before:opts.before||0}); }
+  add("Quiz Réseaux & Routage — Filius",{size:16,bold:true});
+  add("Copie élève : réponses, score automatique et corrigé enseignant",{size:10,before:4});
+  add("Nom : "+(ident.nom||"(non renseigné)")+"    Classe : "+(ident.classe||"—")+"    Date : "+(ident.date||"—"),{before:12,size:11,bold:true});
+  add("Score automatique : "+res.earned+" / "+res.total+" points. Question ouverte Q16 à corriger par l'enseignant ("+res.manualPoints+" points).",{before:6,size:11,bold:true});
+  SECTIONS.forEach(function(sec){
+    add(sec,{size:12.5,bold:true,before:14});
+    res.items.forEach(function(it){
+      var q=it.q,r=it.result;
+      if(q.section!==sec) return;
+      var pts=q.manual?" (question ouverte, "+q.points+" points)":" ("+q.points+" point"+(q.points>1?"s":"")+")";
+      add(q.id+" — "+q.statement+pts,{before:8});
+      add("Votre réponse : "+r.given,{before:2});
+      if(r.status==="correct") add("Résultat : correct (+"+q.points+" pt"+(q.points>1?"s":"")+")",{before:2,bold:true});
+      else if(r.status==="incorrect") add("Résultat : incorrect. Réponse attendue : "+r.expected,{before:2,bold:true});
+      else if(r.status==="unanswered") add("Résultat : sans réponse. Réponse attendue : "+r.expected,{before:2,bold:true});
+      else add("Résultat : réponse libre, à corriger par l'enseignant. Éléments de correction : "+r.expected,{before:2,bold:true});
+    });
+  });
+  add("Corrigé enseignant",{size:12.5,bold:true,before:18});
+  res.items.forEach(function(it){
+    add(it.q.id+" — "+it.q.correction,{before:6});
+  });
+  return lines;
+}
+
+function downloadPdf(bytes,filename){
+  var blob=new Blob([bytes],{type:"application/pdf"});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a");
+  a.href=url;a.download=filename;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url);},3000);
+}
+
+function render(){
+  var form=document.getElementById("quiz");
+  var html="";
+  SECTIONS.forEach(function(sec){
+    html+="<h2 class=\"section\">"+sec+"</h2>";
+    QUESTIONS.forEach(function(q){
+      if(q.section!==sec) return;
+      html+="<div class=\"question\" id=\"q-"+q.id+"\">";
+      html+="<div class=\"enonce\">"+q.id+" — "+q.statement+" <span class=\"pts\">("+q.points+" pt"+(q.points>1?"s":"")+(q.manual?", notation enseignant":"")+")</span></div>";
+      if(q.type==="qcm"){
+        q.choices.forEach(function(c,i){
+          html+="<label class=\"choix\"><input type=\"radio\" name=\""+q.id+"\" value=\""+i+"\">"+c+"</label>";
+        });
+      } else if(q.type==="open"){
+        html+="<textarea id=\"input-"+q.id+"\" placeholder=\"Votre réponse argumentée…\"></textarea>";
+      } else {
+        var ph=q.type==="number"?"Votre réponse courte":"Votre réponse (adresses IP, routes…)";
+        html+="<input type=\"text\" id=\"input-"+q.id+"\" placeholder=\""+ph+"\">";
+      }
+      html+="</div>";
+    });
+  });
+  form.innerHTML=html;
+}
+
+function collectAnswers(){
+  var answers={};
+  QUESTIONS.forEach(function(q){
+    if(q.type==="qcm"){
+      var checked=document.querySelector("input[name=\""+q.id+"\"]:checked");
+      answers[q.id]=checked?checked.value:null;
+    } else {
+      var el=document.getElementById("input-"+q.id);
+      var v=el?el.value.trim():"";
+      answers[q.id]=v===""?null:v;
+    }
+  });
+  return answers;
+}
+
+function saveState(){
+  try{
+    var state={nom:document.getElementById("nom").value,classe:document.getElementById("classe").value,date:document.getElementById("date").value,answers:collectAnswers()};
+    localStorage.setItem("quiz-reseaux-filius-v1",JSON.stringify(state));
+  }catch(e){}
+}
+function loadState(){
+  try{
+    var raw=localStorage.getItem("quiz-reseaux-filius-v1");
+    if(!raw) return;
+    var state=JSON.parse(raw);
+    ["nom","classe","date"].forEach(function(k){ if(state[k]) document.getElementById(k).value=state[k]; });
+    if(state.answers){
+      QUESTIONS.forEach(function(q){
+        var v=state.answers[q.id];
+        if(v===null||v===undefined) return;
+        if(q.type==="qcm"){
+          var radio=document.querySelector("input[name=\""+q.id+"\"][value=\""+v+"\"]");
+          if(radio) radio.checked=true;
+        } else {
+          var el=document.getElementById("input-"+q.id);
+          if(el) el.value=v;
+        }
+      });
+    }
+  }catch(e){}
+}
+
+function showResults(res){
+  var box=document.getElementById("resultat");
+  var rows="";
+  SECTIONS.forEach(function(sec){
+    var e=0,t=0;
+    res.items.forEach(function(it){
+      if(it.q.section===sec && !it.q.manual){ t+=it.q.points; e+=it.result.earned; }
+    });
+    if(t>0) rows+="<tr><td>"+sec+"</td><td>"+e+" / "+t+"</td></tr>";
+  });
+  box.innerHTML="<h2>Résultat</h2>"
+    +"<p><strong>Score automatique : "+res.earned+" / "+res.total+" points.</strong><br>"
+    +"La question ouverte Q16 ("+res.manualPoints+" points) est à corriger par votre enseignant.</p>"
+    +"<table><tr><th>Section</th><th>Score</th></tr>"+rows+"</table>"
+    +"<p>Le PDF a été généré et téléchargé : il contient vos réponses, votre score et le corrigé. Vérifiez vos téléchargements puis remettez-le à votre enseignant.</p>";
+  box.hidden=false;
+  box.scrollIntoView({behavior:"smooth"});
+}
+
+function finish(){
+  var answers=collectAnswers(),missing=[];
+  QUESTIONS.forEach(function(q){ if(answers[q.id]===null) missing.push(q.id); });
+  if(missing.length){
+    alert("Veuillez répondre à toutes les questions. Il en manque : "+missing.join(", ")+".");
+    var first=document.getElementById("q-"+missing[0]);
+    if(first) first.scrollIntoView({behavior:"smooth"});
+    return;
+  }
+  var res=computeResults(answers);
+  var ident={nom:document.getElementById("nom").value.trim(),classe:document.getElementById("classe").value.trim(),date:document.getElementById("date").value.trim()};
+  if(!ident.nom) ident.nom="(nom non renseigné)";
+  var pdf=buildPdf(buildPdfLines(res,ident));
+  var safe=((ident.nom||"eleve").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"-")) || "eleve";
+  downloadPdf(pdf.bytes,"quiz-reseaux-"+safe+".pdf");
+  showResults(res);
+}
+
+function resetAll(){
+  if(!confirm("Effacer toutes vos réponses ?")) return;
+  try{ localStorage.removeItem("quiz-reseaux-filius-v1"); }catch(e){}
+  document.getElementById("nom").value="";
+  document.getElementById("classe").value="";
+  document.getElementById("date").value="";
+  render();
+  document.getElementById("resultat").hidden=true;
+  window.scrollTo(0,0);
+}
+
+function init(){
+  render();
+  loadState();
+  if(!document.getElementById("date").value) document.getElementById("date").value=new Date().toLocaleDateString("fr-FR");
+  document.getElementById("quiz").addEventListener("input",saveState);
+  document.getElementById("quiz").addEventListener("change",saveState);
+  ["nom","classe","date"].forEach(function(k){ document.getElementById(k).addEventListener("input",saveState); });
+  document.getElementById("btn-fin").addEventListener("click",finish);
+  document.getElementById("btn-reset").addEventListener("click",resetAll);
+}
+
+if(typeof document!=="undefined"){
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init);
+  else init();
+}
+</script>
+</body>
+</html>
